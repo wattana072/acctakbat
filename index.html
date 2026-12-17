@@ -466,7 +466,74 @@
 
     .kpi-income::after { background: #34d399; }
     .kpi-expense::after { background: #fb7185; }
+    .kpi-pending::after { background: #fbbf24; }
     .kpi-balance::after { background: #60a5fa; }
+
+    .badge-pending {
+      background: #fef3c7;
+      color: #b45309;
+    }
+
+    .tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #b45309;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .tab-btn.active .tab-count {
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--primary-600);
+    }
+
+    .pay-check-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid #93c0ff;
+      background: #f2f7ff;
+      color: var(--primary-600);
+      font-family: var(--font-body);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .pay-check-btn:hover {
+      background: #dcfce7;
+      border-color: #34d399;
+      color: #15803d;
+      transform: translateY(-1px);
+    }
+
+    .budget-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .budget-box {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 1px solid #fde68a;
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+    }
+
+    .budget-box.blue {
+      background: linear-gradient(135deg, #eef5ff 0%, #dcebff 100%);
+      border-color: var(--border-soft);
+    }
 
     .kpi-label {
       font-size: 0.92rem;
@@ -754,6 +821,9 @@
       <button class="tab-btn active" data-tab="home" onclick="switchTab('home', this)">
         🏠 Home
       </button>
+      <button class="tab-btn" data-tab="payable" onclick="switchTab('payable', this)">
+        📋 รายการที่ต้องจ่าย <span id="payableBadge" class="tab-count" style="display:none;">0</span>
+      </button>
       <button class="tab-btn" data-tab="manage" onclick="switchTab('manage', this)">
         🗂 จัดการข้อมูล
       </button>
@@ -778,9 +848,11 @@
               oninput="renderAccountTable()"
             />
             <select id="filterHomeType" class="select" onchange="renderAccountTable()">
-              <option value="">ทุกประเภท (รับ/จ่าย)</option>
+              <option value="actual" selected>รายการจริง (รับ / จ่ายแล้ว)</option>
+              <option value="all">ทั้งหมด (รวมรอจ่าย)</option>
               <option value="รับ">เฉพาะรายรับ</option>
-              <option value="จ่าย">เฉพาะรายจ่าย</option>
+              <option value="จ่ายจริง">เฉพาะรายจ่ายจริง</option>
+              <option value="รอจ่าย">เฉพาะรายการรอจ่าย</option>
             </select>
           </div>
         </div>
@@ -821,7 +893,81 @@
     </section>
 
     <!-- ======================================================================
-         TAB 2: จัดการข้อมูล (จัดการหมวด รับ/จ่าย)
+         TAB 2: รายการที่ต้องจ่าย (เตรียมงบประมาณ)
+         ====================================================================== -->
+    <section id="tab-payable" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">รายการที่ต้องจ่าย (เตรียมงบประมาณ)</h2>
+            <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 2px;">
+              ติ๊กปุ่ม "จ่ายแล้ว" เมื่อชำระเงินจริง ระบบจะย้ายรายการเป็นรายจ่ายจริงให้อัตโนมัติ
+            </p>
+          </div>
+          <div class="toolbar" style="margin-bottom:0;">
+            <input
+              type="text"
+              id="searchPayable"
+              class="input"
+              placeholder="ค้นหารายการที่ต้องจ่าย..."
+              oninput="renderPayableTable()"
+            />
+          </div>
+        </div>
+
+        <div class="budget-strip">
+          <div class="budget-box">
+            <div style="font-size: 0.88rem; color: #92400e; font-weight: 600;">ยอดรวมต้องเตรียมงบประมาณ (รอจ่าย)</div>
+            <div id="payableTotalAmount" class="num-font" style="font-size: 1.65rem; font-weight: 700; color: #b45309; margin-top: 4px;">
+              0.00 ฿
+            </div>
+            <div id="payableTotalCount" style="font-size: 0.82rem; color: #92400e;">0 รายการ</div>
+          </div>
+          <div class="budget-box blue">
+            <div style="font-size: 0.88rem; color: var(--text-muted); font-weight: 600;">คงเหลือสุทธิหลังหักงบที่ต้องจ่าย</div>
+            <div id="projectedBalanceAmount" class="num-font" style="font-size: 1.65rem; font-weight: 700; color: var(--primary-600); margin-top: 4px;">
+              0.00 ฿
+            </div>
+            <div style="font-size: 0.82rem; color: var(--text-muted);">รายรับจริง - รายจ่ายจริง - ยอดรอจ่าย</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="text-center" style="width: 120px;">ติ๊กจ่าย</th>
+                <th>วันที่กำหนด</th>
+                <th>หมวด</th>
+                <th>รายการ</th>
+                <th class="text-right">หน่วยละ</th>
+                <th class="text-right">จำนวน</th>
+                <th class="text-right">รวมเป็นเงิน</th>
+                <th class="text-center">หลักฐาน</th>
+                <th class="text-center">แก้ไขรายการ</th>
+              </tr>
+            </thead>
+            <tbody id="payableTableBody">
+              <tr>
+                <td colspan="9" class="empty-state">กำลังเตรียมข้อมูล...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-footer">
+          <div id="payableCountInfo" style="color: var(--text-muted); font-size: 0.9rem;">
+            ทั้งหมด 0 รายการ
+          </div>
+          <button class="btn btn-primary" onclick="openAccountModal(null, 'รอจ่าย')">
+            ＋ เพิ่มรายการที่ต้องจ่าย
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 3: จัดการข้อมูล (จัดการหมวด รับ/จ่าย)
          ====================================================================== -->
     <section id="tab-manage" class="panel">
       <div class="card">
@@ -872,7 +1018,7 @@
     </section>
 
     <!-- ======================================================================
-         TAB 3: สรุปบัญชี (สรุปรายรับ / รายจ่าย)
+         TAB 4: สรุปบัญชี (สรุปรายรับ / รายจ่าย / งบประมาณ)
          ====================================================================== -->
     <section id="tab-summary" class="panel">
       <div class="kpi-grid">
@@ -882,14 +1028,19 @@
           <div class="kpi-sub" id="countIncome">0 รายการ</div>
         </div>
         <div class="kpi-card kpi-expense">
-          <div class="kpi-label">รวมรายจ่ายทั้งหมด</div>
+          <div class="kpi-label">รวมรายจ่ายจริง (จ่ายแล้ว)</div>
           <div class="kpi-value" id="sumExpense" style="color: var(--expense-text);">0.00 ฿</div>
           <div class="kpi-sub" id="countExpense">0 รายการ</div>
         </div>
+        <div class="kpi-card kpi-pending">
+          <div class="kpi-label">ยอดต้องจ่าย (เตรียมงบประมาณ)</div>
+          <div class="kpi-value" id="sumPending" style="color: #b45309;">0.00 ฿</div>
+          <div class="kpi-sub" id="countPending">0 รายการรอจ่าย</div>
+        </div>
         <div class="kpi-card kpi-balance">
-          <div class="kpi-label">คงเหลือสุทธิ</div>
+          <div class="kpi-label">คงเหลือสุทธิ (จริง)</div>
           <div class="kpi-value" id="sumBalance">0.00 ฿</div>
-          <div class="kpi-sub" id="balanceStatus">สรุปยอดปัจจุบัน</div>
+          <div class="kpi-sub" id="balanceStatus">หลังหักงบที่ต้องจ่าย: 0.00 ฿</div>
         </div>
       </div>
 
@@ -903,9 +1054,16 @@
 
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">สรุปรายจ่ายแยกตามหมวด</h3>
+            <h3 class="card-title">สรุปรายจ่ายจริงแยกตามหมวด</h3>
           </div>
           <div id="expenseByCategory"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">สรุปรายการที่ต้องจ่าย (เตรียมงบ)</h3>
+          </div>
+          <div id="pendingByCategory"></div>
         </div>
       </div>
     </section>
@@ -930,9 +1088,17 @@
 
           <div class="form-group">
             <label for="accType">รับ / จ่าย</label>
-            <select id="accType" class="select" onchange="populateCategoryDropdown()" required>
+            <select id="accType" class="select" onchange="onAccountTypeChange()" required>
               <option value="จ่าย" selected>จ่าย (รายจ่าย)</option>
               <option value="รับ">รับ (รายรับ)</option>
+            </select>
+          </div>
+
+          <div class="form-group full" id="accStatusGroup">
+            <label for="accStatus">สถานะการจ่าย</label>
+            <select id="accStatus" class="select">
+              <option value="จ่ายแล้ว">จ่ายแล้ว (นับเป็นรายจ่ายจริง)</option>
+              <option value="รอจ่าย">รอจ่าย (รายการที่ต้องจ่าย / เตรียมงบประมาณ)</option>
             </select>
           </div>
 
@@ -1145,6 +1311,7 @@
       if (!url) {
         banner.classList.add('show');
         renderAccountTable();
+        renderPayableTable();
         renderCategoryTable();
         renderSummary();
         return;
@@ -1195,6 +1362,7 @@
         state.accounts = res.accounts || [];
         state.categories = res.categories || [];
         renderAccountTable();
+        renderPayableTable();
         renderCategoryTable();
         renderSummary();
       } catch (err) {
@@ -1224,7 +1392,18 @@
       const filterType = document.getElementById('filterHomeType').value;
 
       const filtered = state.accounts.filter(row => {
-        const matchType = !filterType || row.type === filterType;
+        const status = row.status || (row.type === 'จ่าย' ? 'จ่ายแล้ว' : 'รับแล้ว');
+        let matchType = true;
+        if (filterType === 'actual') {
+          matchType = status !== 'รอจ่าย';
+        } else if (filterType === 'รับ') {
+          matchType = row.type === 'รับ';
+        } else if (filterType === 'จ่ายจริง') {
+          matchType = row.type === 'จ่าย' && status !== 'รอจ่าย';
+        } else if (filterType === 'รอจ่าย') {
+          matchType = row.type === 'จ่าย' && status === 'รอจ่าย';
+        }
+
         const matchKeyword =
           !keyword ||
           (row.item || '').toLowerCase().includes(keyword) ||
@@ -1248,10 +1427,13 @@
 
       tbody.innerHTML = filtered
         .map(row => {
+          const status = row.status || (row.type === 'จ่าย' ? 'จ่ายแล้ว' : 'รับแล้ว');
           const typeBadge =
             row.type === 'รับ'
               ? '<span class="badge badge-income">รับ</span>'
-              : '<span class="badge badge-expense">จ่าย</span>';
+              : status === 'รอจ่าย'
+                ? '<span class="badge badge-pending">รอจ่าย</span>'
+                : '<span class="badge badge-expense">จ่าย</span>';
 
           const evidenceHtml = row.evidence
             ? isUrl(row.evidence)
@@ -1282,7 +1464,121 @@
         .join('');
     }
 
-    function openAccountModal(id = null) {
+    function renderPayableTable() {
+      const tbody = document.getElementById('payableTableBody');
+      const keyword = (document.getElementById('searchPayable').value || '').trim().toLowerCase();
+
+      const allPending = state.accounts.filter(
+        row => row.type === 'จ่าย' && row.status === 'รอจ่าย'
+      );
+
+      // อัปเดต Badge จำนวนรายการรอจ่ายบนแท็บ
+      const badge = document.getElementById('payableBadge');
+      if (allPending.length > 0) {
+        badge.textContent = allPending.length;
+        badge.style.display = 'inline-flex';
+      } else {
+        badge.style.display = 'none';
+      }
+
+      // คำนวณยอดรวมเตรียมงบ และคงเหลือคาดการณ์
+      const totalPending = allPending.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
+      let actualIncome = 0;
+      let actualExpense = 0;
+      state.accounts.forEach(r => {
+        const amt = Number(r.total) || 0;
+        if (r.type === 'รับ') actualIncome += amt;
+        else if (r.status !== 'รอจ่าย') actualExpense += amt;
+      });
+      const projectedBalance = actualIncome - actualExpense - totalPending;
+
+      document.getElementById('payableTotalAmount').textContent = `${formatMoney(totalPending)} ฿`;
+      document.getElementById('payableTotalCount').textContent = `${allPending.length} รายการรอจ่าย`;
+      const projEl = document.getElementById('projectedBalanceAmount');
+      projEl.textContent = `${formatMoney(projectedBalance)} ฿`;
+      projEl.style.color = projectedBalance >= 0 ? 'var(--primary-600)' : 'var(--expense-text)';
+
+      const filtered = allPending.filter(row =>
+        !keyword ||
+        (row.item || '').toLowerCase().includes(keyword) ||
+        (row.category || '').toLowerCase().includes(keyword) ||
+        (row.date || '').includes(keyword)
+      );
+
+      document.getElementById('payableCountInfo').textContent =
+        `แสดง ${filtered.length} จากทั้งหมด ${allPending.length} รายการ`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="empty-state">
+              ไม่มีรายการที่ต้องจ่ายค้างอยู่ — กด <strong>"＋ เพิ่มรายการที่ต้องจ่าย"</strong> เพื่อวางแผนงบประมาณ
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map(row => {
+          const evidenceHtml = row.evidence
+            ? isUrl(row.evidence)
+              ? `<a href="${escapeHtml(row.evidence)}" target="_blank" rel="noopener" class="btn btn-soft btn-sm">ดูหลักฐาน</a>`
+              : `<span title="${escapeHtml(row.evidence)}">${escapeHtml(row.evidence)}</span>`
+            : '<span style="color:#94a3b8;">-</span>';
+
+          return `
+            <tr>
+              <td class="text-center">
+                <button
+                  type="button"
+                  class="pay-check-btn"
+                  onclick="markAsPaid('${escapeHtml(row.id)}', '${escapeHtml(row.item)}', ${Number(row.total) || 0})"
+                  title="คลิกเพื่อบันทึกว่าจ่ายแล้ว"
+                >
+                  ☐ จ่ายแล้ว
+                </button>
+              </td>
+              <td>${escapeHtml(row.date)}</td>
+              <td><span class="badge badge-cat">${escapeHtml(row.category)}</span></td>
+              <td style="font-weight: 500;">${escapeHtml(row.item)}</td>
+              <td class="text-right num-font">${formatMoney(row.unitPrice)}</td>
+              <td class="text-right num-font">${formatNumber(row.quantity)}</td>
+              <td class="text-right num-font" style="color: #b45309;">${formatMoney(row.total)}</td>
+              <td class="text-center">${evidenceHtml}</td>
+              <td class="text-center">
+                <button class="btn btn-soft btn-sm" onclick="openAccountModal('${escapeHtml(row.id)}')">
+                  ✎ แก้ไข
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    async function markAsPaid(id, itemName, total) {
+      if (!confirm(`ยืนยันการติ๊ก "จ่ายแล้ว" สำหรับรายการ:\n${itemName} (${formatMoney(total)} ฿)\n\nระบบจะย้ายเป็นรายจ่ายจริงทันที`)) {
+        return;
+      }
+      try {
+        showLoading('กำลังบันทึกการจ่ายเงิน...');
+        await apiPost('updateAccountStatus', { id, status: 'จ่ายแล้ว' });
+        await refreshAllData();
+      } catch (err) {
+        hideLoading();
+        alert('อัปเดตสถานะไม่สำเร็จ: ' + err.message);
+      }
+    }
+
+    function onAccountTypeChange() {
+      const type = document.getElementById('accType').value;
+      const statusGroup = document.getElementById('accStatusGroup');
+      statusGroup.style.display = type === 'จ่าย' ? 'flex' : 'none';
+      populateCategoryDropdown();
+    }
+
+    function openAccountModal(id = null, defaultStatus = 'จ่ายแล้ว') {
       const form = document.getElementById('accountForm');
       form.reset();
       document.getElementById('accEvidenceFile').value = '';
@@ -1294,6 +1590,8 @@
         document.getElementById('accId').value = item.id;
         document.getElementById('accDate').value = item.date;
         document.getElementById('accType').value = item.type;
+        document.getElementById('accStatusGroup').style.display = item.type === 'จ่าย' ? 'flex' : 'none';
+        document.getElementById('accStatus').value = item.status === 'รอจ่าย' ? 'รอจ่าย' : 'จ่ายแล้ว';
         populateCategoryDropdown(item.category);
         document.getElementById('accItem').value = item.item;
         document.getElementById('accUnitPrice').value = item.unitPrice;
@@ -1302,10 +1600,13 @@
         document.getElementById('accEvidence').value = item.evidence || '';
         document.getElementById('btnDeleteAccount').style.display = 'inline-flex';
       } else {
-        document.getElementById('accountModalTitle').textContent = 'เพิ่มรายการบัญชีใหม่';
+        document.getElementById('accountModalTitle').textContent =
+          defaultStatus === 'รอจ่าย' ? 'เพิ่มรายการที่ต้องจ่าย (เตรียมงบ)' : 'เพิ่มรายการบัญชีใหม่';
         document.getElementById('accId').value = '';
         document.getElementById('accDate').value = new Date().toISOString().split('T')[0];
         document.getElementById('accType').value = 'จ่าย';
+        document.getElementById('accStatusGroup').style.display = 'flex';
+        document.getElementById('accStatus').value = defaultStatus;
         populateCategoryDropdown();
         document.getElementById('accUnitPrice').value = 0;
         document.getElementById('accQuantity').value = 1;
@@ -1351,10 +1652,12 @@
       const id = document.getElementById('accId').value;
       const fileInput = document.getElementById('accEvidenceFile');
 
+      const type = document.getElementById('accType').value;
       const data = {
         id,
         date: document.getElementById('accDate').value,
-        type: document.getElementById('accType').value,
+        type,
+        status: type === 'จ่าย' ? document.getElementById('accStatus').value : 'รับแล้ว',
         category: document.getElementById('accCategory').value,
         item: document.getElementById('accItem').value.trim(),
         unitPrice: parseFloat(document.getElementById('accUnitPrice').value) || 0,
@@ -1508,10 +1811,13 @@
     function renderSummary() {
       let totalIncome = 0;
       let totalExpense = 0;
+      let totalPending = 0;
       let countIncome = 0;
       let countExpense = 0;
+      let countPending = 0;
       const incomeMap = {};
       const expenseMap = {};
+      const pendingMap = {};
 
       state.accounts.forEach(item => {
         const amt = Number(item.total) || 0;
@@ -1520,6 +1826,10 @@
           totalIncome += amt;
           countIncome++;
           incomeMap[cat] = (incomeMap[cat] || 0) + amt;
+        } else if (item.status === 'รอจ่าย') {
+          totalPending += amt;
+          countPending++;
+          pendingMap[cat] = (pendingMap[cat] || 0) + amt;
         } else {
           totalExpense += amt;
           countExpense++;
@@ -1528,17 +1838,24 @@
       });
 
       const balance = totalIncome - totalExpense;
+      const projectedBalance = balance - totalPending;
+
       document.getElementById('sumIncome').textContent = `${formatMoney(totalIncome)} ฿`;
       document.getElementById('countIncome').textContent = `${countIncome} รายการ`;
       document.getElementById('sumExpense').textContent = `${formatMoney(totalExpense)} ฿`;
       document.getElementById('countExpense').textContent = `${countExpense} รายการ`;
+      document.getElementById('sumPending').textContent = `${formatMoney(totalPending)} ฿`;
+      document.getElementById('countPending').textContent = `${countPending} รายการรอจ่าย`;
 
       const balanceEl = document.getElementById('sumBalance');
       balanceEl.textContent = `${formatMoney(balance)} ฿`;
       balanceEl.style.color = balance >= 0 ? 'var(--primary-600)' : 'var(--expense-text)';
+      document.getElementById('balanceStatus').textContent =
+        `หลังหักงบที่ต้องจ่าย: ${formatMoney(projectedBalance)} ฿`;
 
       renderBreakdown('incomeByCategory', incomeMap, totalIncome, '#34d399');
       renderBreakdown('expenseByCategory', expenseMap, totalExpense, '#fb7185');
+      renderBreakdown('pendingByCategory', pendingMap, totalPending, '#fbbf24');
     }
 
     function renderBreakdown(containerId, map, grandTotal, barColor) {
